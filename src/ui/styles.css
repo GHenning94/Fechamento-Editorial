@@ -121,6 +121,7 @@ button::-moz-focus-inner {
 
 .panel-header {
   position: relative;
+  z-index: 6;
   width: 100%;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
@@ -248,26 +249,28 @@ button::-moz-focus-inner {
   position: absolute;
   top: 42px;
   right: 0;
-  z-index: 30;
+  z-index: 8;
   width: 220px;
   max-width: calc(100% - 8px);
   padding: 10px 11px;
-  border: 1px solid var(--border);
+  border: 1px solid #e0a04a;
   border-radius: var(--radius);
-  background-color: var(--surface);
+  background-color: #fff6ea;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
 }
 
 .version-notes-title {
   margin: 0 0 6px;
-  color: var(--text);
+  color: #1c140c;
   font-size: 11px;
   font-weight: 700;
   line-height: 1.35;
 }
 
 .version-notes-body {
-  color: var(--text-muted);
+  color: #2b2118;
   font-size: 11px;
+  font-weight: 600;
   line-height: 1.45;
   white-space: pre-wrap;
   max-height: 180px;
@@ -432,6 +435,63 @@ button::-moz-focus-inner {
 
 .actions-row > .btn + .btn {
   margin-left: 8px;
+}
+
+.actions-row-tools {
+  margin-top: 8px;
+}
+
+.actions-row-tools > .btn {
+  white-space: normal;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.btn-visual-resources {
+  background-color: #6b3fa0 !important;
+  color: #f7f4fb !important;
+  border-color: #8a5cbc !important;
+}
+
+.btn-visual-resources:hover:not(.is-disabled):not([aria-disabled="true"]) {
+  background-color: #7d4cb8 !important;
+}
+
+.btn-export-styles {
+  background-color: #1f4e79 !important;
+  color: #f4f7f8 !important;
+  border-color: #3d6f9c !important;
+}
+
+.btn-export-styles:hover:not(.is-disabled):not([aria-disabled="true"]) {
+  background-color: #2a6296 !important;
+}
+
+.btn-info-wrap {
+  position: relative;
+  z-index: 4;
+}
+
+.btn-corner-info {
+  top: -4px;
+  right: 4px;
+}
+
+.pagination-notes {
+  top: 46px;
+  left: 0;
+  right: auto;
+  width: 230px;
+}
+
+.btn-pagination {
+  background-color: #b86b2d !important;
+  color: #fff8f2 !important;
+  border-color: #d4925a !important;
+}
+
+.btn-pagination:hover:not(.is-disabled):not([aria-disabled="true"]) {
+  background-color: #c97b3a !important;
 }
 
 .btn-script-codigo {

@@ -158,6 +158,14 @@ export function sanitizeFileName(name: string): string {
   return name.replace(/[<>:"/\\|?*]/g, "_").replace(/\s+/g, "_");
 }
 
+export async function promptStylesExportFile(documentName: string): Promise<string | null> {
+  const baseName = sanitizeFileName(documentName.replace(/\.indd$/i, "") || "documento");
+  const suggestedName = `Estilos_${baseName}.pdf`;
+  const file = await fs.getFileForSaving?.(suggestedName);
+  if (!file) return null;
+  return entryNativePath(file);
+}
+
 export async function promptChecklistReportFile(documentName: string): Promise<string | null> {
   const baseName = sanitizeFileName(documentName.replace(/\.indd$/i, "") || "documento");
   const suggestedName = `Relatorio_Checklist_${baseName}.pdf`;

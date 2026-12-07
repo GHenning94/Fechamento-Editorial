@@ -22,7 +22,18 @@ function buildPanelHtml(profile: PanelProfile): string {
       <div id="btn-create-styles" data-ui="create-styles" class="btn btn-create-styles" role="button" tabindex="0">Criar Memorial</div>
       <div id="btn-create-rendimento" data-ui="create-rendimento" class="btn btn-create-rendimento" role="button" tabindex="0">Criar Rendimento</div>
     </div>
-    <div id="btn-checklist" data-ui="checklist" class="btn btn-primary" role="button" tabindex="0">Validar Checklist</div>`;
+    <div id="btn-checklist" data-ui="checklist" class="btn btn-primary" role="button" tabindex="0">Validar Checklist</div>
+    <div class="actions-row actions-row-tools">
+      <div id="btn-visual-resources" data-ui="visual-resources" class="btn btn-visual-resources" role="button" tabindex="0">Recursos visuais</div>
+      <div id="btn-export-styles" data-ui="export-styles" class="btn btn-export-styles" role="button" tabindex="0">Exportação de estilos</div>
+    </div>
+    <div class="btn-info-wrap">
+      <div id="btn-pagination" data-ui="pagination" class="btn btn-pagination" role="button" tabindex="0">Paginação</div>
+      <div id="btn-pagination-info" data-ui="pagination-info" class="panel-version-info btn-corner-info" role="button" tabindex="0" title="Sobre a paginação">i</div>
+      <div id="pagination-notes" data-ui="pagination-notes" class="version-notes-card pagination-notes hidden">
+        <div class="version-notes-body">Aplica paginação por extenso com a fonte do texto geral</div>
+      </div>
+    </div>`;
 
   const markup = `
 <div id="${rootId}" class="panel" data-profile="${profile}">

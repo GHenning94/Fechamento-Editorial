@@ -13,7 +13,7 @@
       "type": "command",
       "id": "openCapasAutoclose",
       "label": {
-        "default": "Abrir CAPAS AUTOCLOSE"
+        "default": "CAPAS AUTOCLOSE"
       }
     },
     {

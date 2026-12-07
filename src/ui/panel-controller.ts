@@ -34,6 +34,11 @@ export class PanelController {
   private btnDownloadReport: HTMLElement | null;
   private btnClose: HTMLElement | null;
   private btnScriptCodigo: HTMLElement | null;
+  private btnVisualResources: HTMLElement | null;
+  private btnExportStyles: HTMLElement | null;
+  private btnPagination: HTMLElement | null;
+  private btnPaginationInfo: HTMLElement | null;
+  private paginationNotes: HTMLElement | null;
   private progressBar: HTMLProgressElement | null;
   private progressLabel: HTMLElement | null;
   private btnCancelChecklist: HTMLElement | null;
@@ -60,6 +65,12 @@ export class PanelController {
     this.btnDownloadReport = queryUi(root, "download-report");
     this.btnClose = queryUi(root, "close");
     this.btnScriptCodigo = queryUi(root, "script-codigo");
+    this.btnVisualResources = queryUi(root, "visual-resources");
+    this.btnExportStyles = queryUi(root, "export-styles");
+    this.btnPagination = queryUi(root, "pagination");
+    this.btnPaginationInfo = queryUi(root, "pagination-info");
+    this.paginationNotes = queryUi(root, "pagination-notes");
+    this.bindPaginationInfo();
     this.progressBar = queryUi<HTMLProgressElement>(root, "progress-bar");
     this.progressLabel = queryUi(root, "progress-label");
     this.btnCancelChecklist = queryUi(root, "cancel-checklist");
@@ -180,6 +191,9 @@ export class PanelController {
     hasMemorialLayer: () => boolean;
     hasRendimentoLayer: () => boolean;
     onScriptCodigo?: () => Promise<void>;
+    onVisualResources?: () => Promise<void>;
+    onExportStyles?: () => Promise<void>;
+    onPagination?: () => Promise<void>;
     skipUtilityLayers?: boolean;
   }): void {
     if (!this.isReady()) return;
@@ -201,6 +215,21 @@ export class PanelController {
     if (this.btnScriptCodigo && handlers.onScriptCodigo) {
       onActionActivate(this.btnScriptCodigo, () => {
         void this.runAction(handlers.onScriptCodigo!);
+      });
+    }
+    if (this.btnVisualResources && handlers.onVisualResources) {
+      onActionActivate(this.btnVisualResources, () => {
+        void this.runAction(handlers.onVisualResources!);
+      });
+    }
+    if (this.btnExportStyles && handlers.onExportStyles) {
+      onActionActivate(this.btnExportStyles, () => {
+        void this.runAction(handlers.onExportStyles!);
+      });
+    }
+    if (this.btnPagination && handlers.onPagination) {
+      onActionActivate(this.btnPagination, () => {
+        void this.runAction(handlers.onPagination!);
       });
     }
     onActionActivate(this.btnClose, () => {
@@ -335,6 +364,26 @@ export class PanelController {
     setActionDisabled(this.btnCreateRendimento, busy);
     setActionDisabled(this.btnClose, busy);
     setActionDisabled(this.btnDownloadReport, busy || !this.reportDownloadAllowed);
+    setActionDisabled(this.btnVisualResources, busy);
+    setActionDisabled(this.btnExportStyles, busy);
+    setActionDisabled(this.btnPagination, busy);
+  }
+
+  private bindPaginationInfo(): void {
+    const button = this.btnPaginationInfo;
+    const card = this.paginationNotes;
+    if (!button || !card) return;
+
+    onActionActivate(button, () => {
+      card.classList.toggle("hidden");
+    });
+
+    this.root.addEventListener("pointerdown", (event) => {
+      if (card.classList.contains("hidden")) return;
+      const target = event.target as Node | null;
+      if (!target || card.contains(target) || button.contains(target)) return;
+      card.classList.add("hidden");
+    });
   }
 
   startCancellableAction(): AbortSignal {

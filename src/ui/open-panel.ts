@@ -16,6 +16,7 @@ type MenuNode = {
   menuItems?: MenuBag;
   associatedMenuAction?: MenuNode;
   eventListeners?: ListenerList;
+  checked?: boolean;
   remove?: () => void;
 };
 
@@ -23,6 +24,7 @@ type MenuBag = {
   length?: number | (() => number);
   itemByName?: (name: string) => MenuNode;
   item?: (index: string | number) => MenuNode;
+  add?: (value: unknown) => MenuNode;
   [index: number]: MenuNode | undefined;
 };
 
@@ -35,6 +37,7 @@ type ListenerList = {
 
 type InDesignMenus = {
   menus: MenuBag;
+  menuActions?: MenuBag;
   scriptMenuActions: MenuBag;
 };
 
@@ -58,9 +61,29 @@ function real(node: MenuNode | null | undefined): node is MenuNode {
   return Boolean(node && node.isValid !== false);
 }
 
+function readField(node: MenuNode | null | undefined, field: "name" | "title" | "label" | "id"): string {
+  if (!node) return "";
+  try {
+    const value = node[field];
+    return value == null ? "" : String(value);
+  } catch {
+    return "";
+  }
+}
+
 function menuText(node: MenuNode | null | undefined): string {
   if (!node) return "";
-  return [node.name, node.title, node.label, node.id].filter((part) => part != null).join("\n");
+  const own = [readField(node, "name"), readField(node, "title"), readField(node, "label"), readField(node, "id")];
+  let actionText = "";
+  try {
+    const action = node.associatedMenuAction;
+    if (action) {
+      actionText = [readField(action, "name"), readField(action, "title"), readField(action, "label"), readField(action, "id")].join("\n");
+    }
+  } catch {
+    actionText = "";
+  }
+  return `${own.join("\n")}\n${actionText}`;
 }
 
 function lengthOf(bag: MenuBag | undefined): number {
@@ -123,23 +146,15 @@ function isPluginSubmenu(node: MenuNode): boolean {
   return menuText(node).toLowerCase().includes(PLUGIN_MENU.toLowerCase());
 }
 
-function containsCommand(submenu: MenuNode): boolean {
+function menuEntries(submenu: MenuNode): MenuNode[] {
   const items = submenu.menuItems;
+  const found: MenuNode[] = [];
   const count = lengthOf(items);
   for (let index = 0; index < count; index += 1) {
     const item = at(items, index);
-    const blob = `${menuText(item)}\n${menuText(item?.associatedMenuAction)}`;
-    if (/Abrir CAPAS|openCapasAutoclose/i.test(blob)) return true;
+    if (item && real(item)) found.push(item);
   }
-  return false;
-}
-
-function isBrokenCoverItem(item: MenuNode): boolean {
-  const blob = `${menuText(item)}\n${menuText(item.associatedMenuAction)}`;
-  if (/Abrir CAPAS|openCapasAutoclose/i.test(blob)) return false;
-  if (/capasAutoclosePanel/i.test(blob)) return true;
-  const visible = String(item.name || item.title || item.label || "").trim();
-  return visible === "CAPAS AUTOCLOSE";
+  return found;
 }
 
 function removeNode(node: MenuNode | null | undefined): void {
@@ -187,36 +202,65 @@ function pluginSubmenus(plugins: MenuNode | null): MenuNode[] {
   return found;
 }
 
-function removeBrokenCoverItems(submenu: MenuNode): void {
-  const items = submenu.menuItems;
-  const count = lengthOf(items);
-  for (let index = count - 1; index >= 0; index -= 1) {
-    const item = at(items, index);
-    if (item && isBrokenCoverItem(item)) removeNode(item);
+function hasOpenPanelItem(submenu: MenuNode): boolean {
+  return menuEntries(submenu).some((item) => {
+    try {
+      return item.checked === true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** O InDesign guarda o submenu antigo e o UXP cria outro. Fica só um. */
+function keepSinglePluginSubmenu(plugins: MenuNode | null): void {
+  const submenus = plugins?.submenus;
+  const indexes: number[] = [];
+  const count = lengthOf(submenus);
+  for (let index = 0; index < count; index += 1) {
+    const submenu = at(submenus, index);
+    if (submenu && real(submenu) && isPluginSubmenu(submenu)) indexes.push(index);
+  }
+  if (indexes.length < 2) return;
+
+  let keep = indexes[0];
+  for (const index of indexes) {
+    const submenu = at(submenus, index);
+    if (submenu && hasOpenPanelItem(submenu)) {
+      keep = index;
+      break;
+    }
+  }
+
+  for (let cursor = indexes.length - 1; cursor >= 0; cursor -= 1) {
+    if (indexes[cursor] === keep) continue;
+    removeNode(at(submenus, indexes[cursor]));
   }
 }
 
+function dropEmptySubmenus(matches: MenuNode[]): MenuNode[] {
+  const filled: MenuNode[] = [];
+  matches.forEach((submenu) => {
+    if (lengthOf(submenu.menuItems) === 0) removeNode(submenu);
+    else filled.push(submenu);
+  });
+  return filled;
+}
+
 /**
- * O submenu criado por script permanece depois do Unload e abre a capa vazia.
- * No Load fica só o menu do UXP. No Unload esse menu também é removido.
+ * Apaga só o submenu antigo criado por script.
+ * O menu do plugin continua com EDITORIAL AUTOCLOSE e CAPAS AUTOCLOSE.
  */
 export function removeStalePluginMenus(removeAll: boolean): void {
   const app = appMenus();
   if (!app) return;
-  const matches = pluginSubmenus(pluginsMenu(app));
   if (removeAll) {
-    matches.forEach(removeNode);
-  } else {
-    const official = matches.filter(containsCommand);
-    if (official.length > 0) {
-      matches.filter((submenu) => !containsCommand(submenu)).forEach(removeNode);
-      official.forEach(removeBrokenCoverItems);
-    } else if (matches.length > 1) {
-      matches.slice(0, -1).forEach(removeNode);
-      removeBrokenCoverItems(matches[matches.length - 1]);
-    } else if (matches.length === 1) {
-      removeBrokenCoverItems(matches[0]);
-    }
+    pluginSubmenus(pluginsMenu(app)).forEach(removeNode);
+    removeDeadActions(app.scriptMenuActions);
+    return;
   }
+
   removeDeadActions(app.scriptMenuActions);
+  keepSinglePluginSubmenu(pluginsMenu(app));
+  dropEmptySubmenus(pluginSubmenus(pluginsMenu(app)));
 }

@@ -16,13 +16,16 @@ import {
   showLicenseGate,
   type PanelProfile,
 } from "./ui/panel-mount";
-import { PackageCancelledError, promptChecklistReportFile } from "./utils/file-system";
+import { PackageCancelledError, promptChecklistReportFile, promptStylesExportFile, writeBinaryFile } from "./utils/file-system";
 import { ensureInDesignReady, getDefaultReportUserName } from "./utils/indesign-runtime";
 import { yieldToHost } from "./utils/yield-to-host";
 import { createMemorialStyleTags } from "./services/style-tags-service";
 import { createRendimentoTags } from "./services/rendimento-tags-service";
 import { bindUpdateBanner } from "./update/update-banner";
 import { runCoverCodeScript } from "./services/cover-scripts";
+import { applyPagination } from "./services/pagination-service";
+import { readActiveStyleCatalog } from "./services/styles-catalog";
+import { buildStylesCatalogPdf } from "./services/styles-catalog-pdf";
 import { openPluginPanel, removeStalePluginMenus } from "./ui/open-panel";
 
 export type { PanelProfile };
@@ -241,6 +244,66 @@ function attachPanel(session: PanelSession): {
         }
       },
 
+      onVisualResources: async () => {
+        controller.setStatus("Recursos visuais entra no próximo passo.", "info");
+      },
+
+      onPagination: async () => {
+        controller.resetProgress();
+        controller.setStatus("Aplicando paginação...", "info");
+        await yieldToHost(40);
+        const signal = controller.startCancellableAction();
+        try {
+          const result = await applyPagination((percent, label) => {
+            if (controller.isCancelling()) return;
+            controller.setProgress(percent, label);
+          }, signal);
+          controller.setProgress(100, "Paginação");
+          if (result.frames === 0) {
+            controller.setStatus(
+              `Estilo "${result.styleName}" criado com a fonte ${result.fontLabel}. A numeração automática não foi encontrada.`,
+              "warning"
+            );
+            return;
+          }
+          controller.setStatus(
+            `Paginação aplicada em ${result.frames} página(s). O extenso usa o estilo "${result.styleName}", fonte ${result.fontLabel}.`,
+            "success"
+          );
+        } catch (error) {
+          if (isChecklistCancelled(error) || error instanceof ChecklistCancelledError) {
+            controller.resetProgress();
+            controller.setStatus("Operação cancelada.", "info");
+            return;
+          }
+          throw error;
+        }
+      },
+
+      onExportStyles: async () => {
+        controller.resetProgress();
+        controller.setStatus("Lendo estilos do documento...", "info");
+        controller.setProgress(15, "Lendo estilos");
+        const catalog = readActiveStyleCatalog();
+        const total = catalog.paragraphs.length + catalog.characters.length;
+        controller.setProgress(45, `${total} estilo(s)`);
+        const filePath = await promptStylesExportFile(catalog.documentName);
+        if (!filePath) {
+          controller.resetProgress();
+          controller.setStatus("Exportação cancelada.", "info");
+          return;
+        }
+        controller.setStatus("Gerando PDF de estilos...", "info");
+        controller.setProgress(75, "Gerando PDF");
+        const bytes = buildStylesCatalogPdf(catalog);
+        await writeBinaryFile(filePath, bytes);
+        controller.setProgress(100, "PDF de estilos");
+        controller.setStatus(
+          `PDF salvo com ${catalog.paragraphs.length} estilo(s) de parágrafo e ${catalog.characters.length} de caractere.`,
+          "success"
+        );
+      },
+
       onDownloadReport: async () => {
         const reportSummary = controller.getSummaryForReport() || session.lastChecklistSummary;
         if (!reportSummary) {
@@ -444,12 +507,9 @@ export function bootstrapPanels(): void {
   entrypoints.setup({
     plugin: {
       create() {
-        removeStalePluginMenus(false);
         openPluginPanel("capasAutoclosePanel");
-        window.setTimeout(() => {
-          removeStalePluginMenus(false);
-          openPluginPanel("capasAutoclosePanel");
-        }, 400);
+        removeStalePluginMenus(false);
+        window.setTimeout(() => removeStalePluginMenus(false), 600);
       },
       destroy() {
         removeStalePluginMenus(true);
@@ -484,8 +544,8 @@ export function bootstrapPanels(): void {
 
   mounts.editorial.mount(editorialHost);
   mounts.cover.mount(coverHost);
-  removeStalePluginMenus(false);
   openPluginPanel("capasAutoclosePanel");
+  removeStalePluginMenus(false);
 
   const claimCoverShell = (node: HTMLElement): void => {
     const tag = node.tagName.toLowerCase();
